@@ -22,6 +22,7 @@
 #include "../SDL_sysvideo.h"
 #include "sdl_qnx.h"
 
+#include "SDL_hints.h"
 #include "SDL_syswm.h"
 
 static screen_context_t context;
@@ -38,7 +39,7 @@ static int videoInit(_THIS)
 {
     SDL_VideoDisplay display;
 
-    if (screen_create_context(&context, 0) < 0) {
+    if (screen_create_context(&context, SCREEN_WINDOW_MANAGER_CONTEXT) < 0) {
         return -1;
     }
 
@@ -74,6 +75,8 @@ static int createWindow(_THIS, SDL_Window *window)
     int             numbufs;
     int             format;
     int             usage;
+    int             zorder = 999;
+    const char      *zorder_hint = SDL_GetHint("SDL_QNX_WINDOW_ZORDER");
 
     impl = SDL_calloc(1, sizeof(*impl));
     if (!impl) {
@@ -82,6 +85,16 @@ static int createWindow(_THIS, SDL_Window *window)
 
     // Create a native window.
     if (screen_create_window(&impl->window, context) < 0) {
+        goto fail;
+    }
+
+    // Set zorder.  Some units stack the HMI above the default 999; the hint
+    // allows raising the game/test window without rebuilding.
+    if (zorder_hint && *zorder_hint) {
+        zorder = SDL_atoi(zorder_hint);
+    }
+    if (screen_set_window_property_iv(impl->window, SCREEN_PROPERTY_ZORDER,
+                                      &zorder) < 0) {
         goto fail;
     }
 

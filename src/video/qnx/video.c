@@ -27,6 +27,9 @@
 #include "SDL_hints.h"
 #include "SDL_syswm.h"
 
+extern int s3hid_init(void);
+extern void s3hid_deinit(void);
+
 static screen_context_t context;
 static screen_event_t   event;
 
@@ -56,11 +59,18 @@ static int videoInit(_THIS)
     }
 
     _this->num_displays = 1;
+
+    if (s3hid_init() < 0) {
+        SDL_LogError(SDL_LOG_CATEGORY_INPUT,
+                     "QNX: HID input unavailable, continuing without it");
+    }
+
     return 0;
 }
 
 static void videoQuit(_THIS)
 {
+    s3hid_deinit();
 }
 
 /**

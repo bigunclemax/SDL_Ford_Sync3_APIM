@@ -21,6 +21,7 @@
 #include "../../SDL_internal.h"
 #include "../SDL_sysvideo.h"
 #include "sdl_qnx.h"
+#include "qnx_touch.h"
 #include "../../events/SDL_mouse_c.h"
 #include "../../events/SDL_keyboard_c.h"
 
@@ -137,11 +138,14 @@ static int videoInit(_THIS)
                      "QNX: HID input unavailable, continuing without it");
     }
 
+    QNX_TouchInit(w, h);
+
     return 0;
 }
 
 static void videoQuit(_THIS)
 {
+    QNX_TouchQuit();
     s3hid_deinit();
 }
 
@@ -309,6 +313,10 @@ static int updateWindowFramebuffer(_THIS, SDL_Window *window, const SDL_Rect *re
 static void pumpEvents(_THIS)
 {
     int             type;
+
+    /* The HMI queue is read by a helper thread; deliver its events here so
+     * all SDL touch state is updated on the main thread. */
+    QNX_TouchPump();
 
     for (;;) {
         if (screen_get_event(context, event, 0) < 0) {

@@ -27,6 +27,8 @@
 #include "SDL_hints.h"
 #include "SDL_syswm.h"
 
+#include "../SDL_egl_c.h"
+
 extern int s3hid_init(void);
 extern void s3hid_deinit(void);
 
@@ -381,13 +383,13 @@ static SDL_VideoDevice *createDevice(void)
     device->GetWindowWMInfo = getWindowWMInfo;
 
     device->GL_LoadLibrary = glLoadLibrary;
-    device->GL_GetProcAddress = glGetProcAddress;
+    device->GL_GetProcAddress = SDL_EGL_GetProcAddress;
     device->GL_CreateContext = glCreateContext;
-    device->GL_SetSwapInterval = glSetSwapInterval;
+    device->GL_SetSwapInterval = SDL_EGL_SetSwapInterval;
     device->GL_SwapWindow = glSwapWindow;
     device->GL_MakeCurrent = glMakeCurrent;
-    device->GL_DeleteContext = glDeleteContext;
-    device->GL_UnloadLibrary = glUnloadLibrary;
+    device->GL_DeleteContext = SDL_EGL_DeleteContext;
+    device->GL_UnloadLibrary = SDL_EGL_UnloadLibrary;
 
     device->free = deleteDevice;
     return device;

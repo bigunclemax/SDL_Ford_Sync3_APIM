@@ -36,13 +36,9 @@ typedef struct
 extern void handleKeyboardEvent(screen_event_t event);
 
 extern int glGetConfig(EGLConfig *pconf, int *pformat);
-extern int glLoadLibrary(_THIS, const char *name);
-void *glGetProcAddress(_THIS, const char *proc);
+extern int glLoadLibrary(_THIS, const char *path);
 extern SDL_GLContext glCreateContext(_THIS, SDL_Window *window);
-extern int glSetSwapInterval(_THIS, int interval);
 extern int glSwapWindow(_THIS, SDL_Window *window);
 extern int glMakeCurrent(_THIS, SDL_Window * window, SDL_GLContext context);
-extern void glDeleteContext(_THIS, SDL_GLContext context);
-extern void glUnloadLibrary(_THIS);
 
 #endif

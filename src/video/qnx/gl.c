@@ -22,6 +22,8 @@
 #include "../../SDL_internal.h"
 #include "sdl_qnx.h"
 
+#include "../SDL_egl_c.h"
+
 static EGLDisplay   egl_disp;
 
 /**
@@ -127,33 +129,32 @@ int glGetConfig(EGLConfig *pconf, int *pformat)
 /**
  * Initializes the EGL library.
  * @param   _THIS
- * @param   name    unused
+ * @param   path    EGL library path, or NULL to use SDL's default
  * @return  0 if successful, -1 on error
  */
-int glLoadLibrary(_THIS, const char *name)
+int glLoadLibrary(_THIS, const char *path)
 {
-    EGLNativeDisplayType    disp_id = EGL_DEFAULT_DISPLAY;
-
-    egl_disp = eglGetDisplay(disp_id);
-    if (egl_disp == EGL_NO_DISPLAY) {
+    /* QNX's libEGL builds its vendor dispatch table in eglGetDisplay() and
+     * eglGetProcAddress() dereferences that table unconditionally.  SDL loads
+     * the optional EGL extensions through eglGetProcAddress() before it
+     * creates the display, which faults here.  Create the default display
+     * first; SDL_EGL_LoadLibrary() gets the same handle back and only has to
+     * initialize it. */
+    if (eglGetDisplay(EGL_DEFAULT_DISPLAY) == EGL_NO_DISPLAY) {
         return -1;
     }
 
-    if (eglInitialize(egl_disp, NULL, NULL) == EGL_FALSE) {
+    if (SDL_EGL_LoadLibrary(_this, path, EGL_DEFAULT_DISPLAY, 0) < 0) {
         return -1;
     }
+
+    /* SDL_EGL_LoadLibrary() has opened and initialized the display for us.
+     * The rest of this file must use that same handle: SDL_EGL_DeleteContext()
+     * and SDL_EGL_UnloadLibrary() operate on _this->egl_data->egl_display, so
+     * opening a second display here would leave two independent EGL states. */
+    egl_disp = _this->egl_data->egl_display;
 
     return 0;
-}
-
-/**
- * Finds the address of an EGL extension function.
- * @param   proc    Function name
- * @return  Function address
- */
-void *glGetProcAddress(_THIS, const char *proc)
-{
-    return eglGetProcAddress(proc);
 }
 
 /**
@@ -204,21 +205,6 @@ SDL_GLContext glCreateContext(_THIS, SDL_Window *window)
 }
 
 /**
- * Sets a new value for the number of frames to display before swapping buffers.
- * @param   _THIS
- * @param   interval    New interval value
- * @return  0 if successful, -1 on error
- */
-int glSetSwapInterval(_THIS, int interval)
-{
-    if (eglSwapInterval(egl_disp, interval) != EGL_TRUE) {
-        return -1;
-    }
-
-    return 0;
-}
-
-/**
  * Swaps the EGL buffers associated with the given window
  * @param   _THIS
  * @param   window  Window to swap buffers for
@@ -253,23 +239,4 @@ int glMakeCurrent(_THIS, SDL_Window *window, SDL_GLContext context)
     }
 
     return 0;
-}
-
-/**
- * Destroys a context.
- * @param   _THIS
- * @param   context The context to destroy
- */
-void glDeleteContext(_THIS, SDL_GLContext context)
-{
-    eglDestroyContext(egl_disp, context);
-}
-
-/**
- * Terminates access to the EGL library.
- * @param   _THIS
- */
-void glUnloadLibrary(_THIS)
-{
-    eglTerminate(egl_disp);
 }

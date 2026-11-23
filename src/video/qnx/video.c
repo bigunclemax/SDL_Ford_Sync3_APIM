@@ -36,6 +36,56 @@ static screen_context_t context;
 static screen_event_t   event;
 
 /**
+ * Queries the size of the primary Screen display.  The QNX video driver used
+ * to expose no display modes at all, leaving SDL's desktop mode as 0x0.  Xash3D
+ * treats a zero desktop mode as "unknown" and keeps its built-in 640x480
+ * renderer default, even though the Screen window itself is created at the
+ * panel size.
+ * @param[out]  w  display width in pixels
+ * @param[out]  h  display height in pixels
+ */
+static void getPrimaryDisplaySize(int *w, int *h)
+{
+    int             ndisplays = 0;
+    screen_display_t *displays;
+    int             size[2] = { 0, 0 };
+
+    *w = 0;
+    *h = 0;
+
+    if (screen_get_context_property_iv(context, SCREEN_PROPERTY_DISPLAY_COUNT,
+                                       &ndisplays) < 0 || ndisplays <= 0) {
+        return;
+    }
+
+    displays = SDL_malloc(ndisplays * sizeof(*displays));
+    if (!displays) {
+        return;
+    }
+
+    if (screen_get_context_property_pv(context, SCREEN_PROPERTY_DISPLAYS,
+                                       (void **)displays) == 0 &&
+        displays[0] &&
+        screen_get_display_property_iv(displays[0], SCREEN_PROPERTY_SIZE,
+                                       size) == 0) {
+        *w = size[0];
+        *h = size[1];
+    }
+
+    SDL_free(displays);
+}
+
+/**
+ * Enumerates the available display modes.  QNX Screen exposes a single,
+ * fixed-size panel on this hardware, so the desktop mode is also the only
+ * supported mode.
+ */
+static void getDisplayModes(_THIS, SDL_VideoDisplay *display)
+{
+    SDL_AddDisplayMode(display, &display->desktop_mode);
+}
+
+/**
  * Initializes the QNX video plugin.
  * Creates the Screen context and event handles used for all window operations
  * by the plugin.
@@ -45,6 +95,8 @@ static screen_event_t   event;
 static int videoInit(_THIS)
 {
     SDL_VideoDisplay display;
+    SDL_DisplayMode mode;
+    int             w, h;
 
     if (screen_create_context(&context, SCREEN_WINDOW_MANAGER_CONTEXT) < 0) {
         return -1;
@@ -54,7 +106,25 @@ static int videoInit(_THIS)
         return -1;
     }
 
+    getPrimaryDisplaySize(&w, &h);
+
+    /* Last-resort fallback for panels we cannot query. */
+    if (w < 1 || h < 1) {
+        w = 800;
+        h = 480;
+    }
+
+    SDL_Log("QNX display 0: %dx%d", w, h);
+
+    SDL_zero(mode);
+    mode.w = w;
+    mode.h = h;
+    mode.format = SDL_PIXELFORMAT_RGB888;
+    mode.refresh_rate = 60;
+
     SDL_zero(display);
+    display.desktop_mode = mode;
+    display.current_mode = mode;
 
     if (SDL_AddVideoDisplay(&display, SDL_FALSE) < 0) {
         return -1;
@@ -373,6 +443,7 @@ static SDL_VideoDevice *createDevice(void)
     device->VideoInit = videoInit;
     device->VideoQuit = videoQuit;
     device->CreateSDLWindow = createWindow;
+    device->GetDisplayModes = getDisplayModes;
     device->CreateWindowFramebuffer = createWindowFramebuffer;
     device->UpdateWindowFramebuffer = updateWindowFramebuffer;
     device->SetWindowSize = setWindowSize;

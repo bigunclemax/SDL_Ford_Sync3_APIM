@@ -30,6 +30,8 @@
 
 #include "../../video/qnx/s3hid_input.h"
 
+#include "gip.h"
+
 /*
  * Joysticks opened by the application, newest first.  Routed by the HID
  * device number attached to every input event, so several gamepads can be
@@ -321,6 +323,9 @@ static const char *QNX_JoystickGetDeviceName(int device_index)
 	if (!item) {
 		return "QNX HID joystick";
 	}
+	if (QNX_GIP_IS_DEVNO(item->jattr.devno)) {
+		return "Xbox GIP Controller";
+	}
 	SDL_snprintf(name, sizeof(name), "QNX HID %04x:%04x",
 	             (unsigned)item->jattr.vendor_id,
 	             (unsigned)item->jattr.product_id);
@@ -493,6 +498,93 @@ static void updateAxis(SDL_Joystick *joystick, int axis, int value)
 	 * checks see value == info->value and drop every motion event, so
 	 * only the buttons worked. */
 	SDL_PrivateJoystickAxis(joystick, axis, (Sint16)value);
+}
+
+/*
+ * Xbox GIP support.  gip.c is a libusbdi class driver; these functions map
+ * its reports onto the same SDL events the HID backend uses.  The guide
+ * button is updated separately because the controller reports it in its
+ * own 0x07 packet, which does not carry the other buttons.
+ */
+void QNX_GIP_AddDevice(uint32_t devno, uint16_t vendor, uint16_t product)
+{
+	joystick_attrib_t attr;
+
+	SDL_zero(attr);
+	attr.devno = devno;
+	attr.vendor_id = vendor;
+	attr.product_id = product;
+	attr.version = 0;	/* match the gamecontrollerdb GUIDs */
+	attr.naxis = 6;
+	attr.nButtons = 15;
+
+	MaybeAddDevice(&attr);
+}
+
+void QNX_GIP_RemoveDevice(uint32_t devno)
+{
+	joystick_attrib_t attr;
+
+	SDL_zero(attr);
+	attr.devno = devno;
+
+	MaybeRemoveDevice(&attr);
+}
+
+static int gip_trigger_value(int value)
+{
+	if (value < 0) {
+		value = 0;
+	} else if (value > 1023) {
+		value = 1023;
+	}
+	return (int)(((Uint32)value * 65535u) / 1023u) - 32768;
+}
+
+void QNX_GIP_Update(uint32_t devno, uint16_t buttons, uint16_t left_trigger,
+		    uint16_t right_trigger, int16_t left_x, int16_t left_y,
+		    int16_t right_x, int16_t right_y)
+{
+	SDL_Joystick *joystick;
+	int i;
+
+	SDL_LockJoysticks();
+
+	joystick = GetOpenDevice(devno);
+	if (joystick) {
+		for (i = 0; i < 15; ++i) {
+			if (i == 10) {
+				continue;	/* guide, see QNX_GIP_Guide() */
+			}
+			SDL_PrivateJoystickButton(joystick, (Uint8)i,
+				(buttons & (1u << i)) ? SDL_PRESSED
+						      : SDL_RELEASED);
+		}
+
+		updateAxis(joystick, 0, left_x);
+		updateAxis(joystick, 1, left_y);
+		updateAxis(joystick, 2, gip_trigger_value(left_trigger));
+		updateAxis(joystick, 3, right_x);
+		updateAxis(joystick, 4, right_y);
+		updateAxis(joystick, 5, gip_trigger_value(right_trigger));
+	}
+
+	SDL_UnlockJoysticks();
+}
+
+void QNX_GIP_Guide(uint32_t devno, int pressed)
+{
+	SDL_Joystick *joystick;
+
+	SDL_LockJoysticks();
+
+	joystick = GetOpenDevice(devno);
+	if (joystick) {
+		SDL_PrivateJoystickButton(joystick, 10,
+			pressed ? SDL_PRESSED : SDL_RELEASED);
+	}
+
+	SDL_UnlockJoysticks();
 }
 
 static int updateHat(SDL_Joystick *joystick, int hat, uint32_t value)

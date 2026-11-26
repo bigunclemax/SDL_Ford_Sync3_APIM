@@ -3938,6 +3938,7 @@ case "$host" in
                 AC_DEFINE(SDL_JOYSTICK_QNX, 1, [ ])
                 SOURCES="$SOURCES $srcdir/src/joystick/qnx/*.c"
                 SOURCES="$SOURCES $srcdir/src/joystick/steam/*.c"
+                EXTRA_LDFLAGS="$EXTRA_LDFLAGS -lusbdi"
                 have_joystick=yes
             ;;
           esac

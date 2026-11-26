@@ -33,6 +33,11 @@
 extern int s3hid_init(void);
 extern void s3hid_deinit(void);
 
+#ifdef SDL_JOYSTICK_QNX
+extern int qnx_gip_init(void);
+extern void qnx_gip_quit(void);
+#endif
+
 static screen_context_t context;
 static screen_event_t   event;
 
@@ -138,6 +143,13 @@ static int videoInit(_THIS)
                      "QNX: HID input unavailable, continuing without it");
     }
 
+#ifdef SDL_JOYSTICK_QNX
+    if (qnx_gip_init() != 0) {
+        SDL_LogError(SDL_LOG_CATEGORY_INPUT,
+                     "QNX: Xbox GIP input unavailable, continuing without it");
+    }
+#endif
+
     QNX_TouchInit(w, h);
 
     return 0;
@@ -146,6 +158,9 @@ static int videoInit(_THIS)
 static void videoQuit(_THIS)
 {
     QNX_TouchQuit();
+#ifdef SDL_JOYSTICK_QNX
+    qnx_gip_quit();
+#endif
     s3hid_deinit();
 }
 

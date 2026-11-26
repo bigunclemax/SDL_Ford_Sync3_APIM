@@ -29591,6 +29591,7 @@ printf "%s\n" "#define SDL_JOYSTICK_QNX 1" >>confdefs.h
 
                 SOURCES="$SOURCES $srcdir/src/joystick/qnx/*.c"
                 SOURCES="$SOURCES $srcdir/src/joystick/steam/*.c"
+                EXTRA_LDFLAGS="$EXTRA_LDFLAGS -lusbdi"
                 have_joystick=yes
             ;;
           esac

@@ -30,6 +30,12 @@
 
 #include "../SDL_egl_c.h"
 
+#ifdef SDL_JOYSTICK_QNX
+extern int QNX_InputInit(void);
+extern void QNX_InputQuit(void);
+extern void QNX_InputPump(void);
+#endif
+
 static screen_context_t context;
 static screen_event_t   event;
 
@@ -132,12 +138,26 @@ static int videoInit(_THIS)
 
     QNX_TouchInit(w, h);
 
+#ifdef SDL_JOYSTICK_QNX
+    if (QNX_InputInit() != 0) {
+        SDL_LogError(SDL_LOG_CATEGORY_INPUT,
+                     "QNX: input backend unavailable, continuing without it");
+    } else {
+        /* Pick up controllers that were already attached at boot before the
+         * joystick subsystem starts. */
+        QNX_InputPump();
+    }
+#endif
+
     return 0;
 }
 
 static void videoQuit(_THIS)
 {
     QNX_TouchQuit();
+#ifdef SDL_JOYSTICK_QNX
+    QNX_InputQuit();
+#endif
 }
 
 /**
@@ -304,6 +324,12 @@ static int updateWindowFramebuffer(_THIS, SDL_Window *window, const SDL_Rect *re
 static void pumpEvents(_THIS)
 {
     int             type;
+
+#ifdef SDL_JOYSTICK_QNX
+    /* All input events come from the s3input queue; touch is delivered to
+     * SDL here so its state is updated on the main thread. */
+    QNX_InputPump();
+#endif
 
     for (;;) {
         if (screen_get_event(context, event, 0) < 0) {

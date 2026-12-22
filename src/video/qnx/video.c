@@ -21,6 +21,7 @@
 #include "../../SDL_internal.h"
 #include "../SDL_sysvideo.h"
 #include "sdl_qnx.h"
+#include "qnx_touch.h"
 #include "../../events/SDL_mouse_c.h"
 #include "../../events/SDL_keyboard_c.h"
 
@@ -128,11 +129,15 @@ static int videoInit(_THIS)
     }
 
     _this->num_displays = 1;
+
+    QNX_TouchInit(w, h);
+
     return 0;
 }
 
 static void videoQuit(_THIS)
 {
+    QNX_TouchQuit();
 }
 
 /**
